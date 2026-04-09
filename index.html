@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة الإملاء والنطق الذكية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f8fafc;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+            min-height: 100vh;
+        }
+        .en-font { font-family: 'Fredoka One', cursive; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .shake { animation: shake 0.3s ease-in-out; }
+        
+        .mic-active {
+            animation: pulse-red 1.5s infinite;
+            background-color: #ef4444 !important;
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        input[type="text"] {
+            text-align: center;
+            direction: ltr;
+            transition: all 0.3s;
+        }
+    </style>
+</head>
+<body class="pb-10">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-6 shadow-xl rounded-b-[40px] mb-8">
+        <div class="max-w-4xl mx-auto text-center">
+            <h1 class="text-3xl md:text-5xl font-black mb-2">🎤 بطل النطق والإملاء</h1>
+            <p class="text-lg text-blue-100 font-bold">اسمع، اكتب، وسجل صوتك!</p>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4">
+        
+        <!-- Screen 1: Selection -->
+        <div id="selection-screen" class="bg-white rounded-[32px] shadow-2xl border-4 border-blue-50 p-8 text-center">
+            <h2 class="text-2xl font-bold text-gray-800 mb-8">اختر الوحدة التي تريد التدرب عليها:</h2>
+            <div id="units-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            <button onclick="startDictation('all')" class="mt-8 w-full bg-gradient-to-r from-orange-400 to-pink-500 text-white px-8 py-5 rounded-3xl font-black text-2xl hover:scale-105 transition-transform shadow-xl">
+                🚀 مراجعة المنهج كاملاً
+            </button>
+        </div>
+
+        <!-- Screen 2: Dictation & Voice -->
+        <div id="dictation-screen" class="hidden bg-white rounded-[32px] shadow-2xl border-4 border-indigo-50 p-6 relative">
+            
+            <!-- Navigation & Progress -->
+            <div class="flex items-center justify-between mb-8 bg-indigo-50 p-4 rounded-2xl">
+                <button onclick="showSelectionScreen()" class="bg-white text-indigo-600 px-4 py-2 rounded-xl font-bold shadow-sm hover:bg-indigo-100 transition-colors">🚪 خروج</button>
+                <div class="text-lg font-black text-indigo-700">
+                    <span id="current-index-display" class="en-font">1</span> / <span id="total-words-display" class="en-font">10</span>
+                </div>
+                <div class="w-32 bg-gray-200 h-3 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="bg-indigo-500 h-full transition-all duration-500" style="width: 10%"></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center">
+                <!-- Hint & Image -->
+                <div class="text-center mb-6">
+                    <div id="word-emoji" class="text-8xl mb-3 filter drop-shadow-sm">🍎</div>
+                    <div id="word-ar" class="text-3xl font-black text-gray-700">تفاحة</div>
+                </div>
+
+                <!-- Interaction Row: Listen & Record -->
+                <div class="flex gap-6 mb-10">
+                    <!-- Listen Button -->
+                    <div class="flex flex-col items-center">
+                        <button onclick="playCurrentWord()" class="w-20 h-20 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg active:scale-90 transition-all">
+                            <span class="text-4xl">🔊</span>
+                        </button>
+                        <span class="text-sm font-bold mt-2 text-blue-600">اسمع الكلمة</span>
+                    </div>
+
+                    <!-- Voice Record Button -->
+                    <div class="flex flex-col items-center">
+                        <button id="mic-btn" onclick="toggleRecording()" class="w-20 h-20 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-lg active:scale-90 transition-all">
+                            <span id="mic-icon" class="text-4xl">🎤</span>
+                        </button>
+                        <span id="mic-status" class="text-sm font-bold mt-2 text-red-600">قل الكلمة</span>
+                    </div>
+
+                    <!-- Play Recorded Voice (Initially Hidden) -->
+                    <div id="play-record-container" class="hidden flex flex-col items-center">
+                        <button onclick="playMyVoice()" class="w-20 h-20 bg-green-500 hover:bg-green-600 text-white rounded-full flex items-center justify-center shadow-lg active:scale-90 transition-all">
+                            <span class="text-4xl">👂</span>
+                        </button>
+                        <span class="text-sm font-bold mt-2 text-green-600">اسمع صوتك</span>
+                    </div>
+                </div>
+
+                <!-- Writing Area -->
+                <div class="w-full max-w-md">
+                    <input type="text" id="word-input" autocomplete="off" placeholder="اكتب بالإنجليزية هنا..." 
+                           class="w-full en-font text-4xl py-5 px-6 rounded-3xl border-4 border-gray-100 focus:border-indigo-400 text-indigo-700 shadow-inner mb-6">
+                    
+                    <!-- New Control Buttons: Prev - Check - Next -->
+                    <div class="grid grid-cols-3 gap-3">
+                        <button onclick="prevWord()" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-4 rounded-2xl transition-all">السابق</button>
+                        <button onclick="checkAnswer()" id="check-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-2xl shadow-lg transition-all">تأكيد ✔️</button>
+                        <button onclick="nextWord()" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-4 rounded-2xl transition-all">التالي</button>
+                    </div>
+                </div>
+
+                <!-- Feedback & Correction -->
+                <div id="feedback-msg" class="h-10 mt-6 text-xl font-bold"></div>
+                
+                <div id="correct-answer-box" class="hidden mt-4 bg-yellow-50 border-2 border-yellow-200 p-4 rounded-2xl text-center w-full max-w-md">
+                    <p class="text-gray-500 text-sm">الإجابة الصحيحة:</p>
+                    <p id="correct-word-display" class="en-font text-3xl text-indigo-600 font-black"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Screen 3: Final Score -->
+        <div id="results-screen" class="hidden bg-white rounded-[40px] shadow-2xl p-12 text-center border-8 border-yellow-100">
+            <div class="text-9xl mb-6">🏆</div>
+            <h2 class="text-4xl font-black text-gray-800 mb-2">أنت عبقري حقاً!</h2>
+            <p class="text-xl text-gray-500 mb-8">لقد أنهيت التدريب بنجاح</p>
+            
+            <div class="bg-indigo-50 rounded-3xl p-8 mb-8 inline-block border-2 border-indigo-100">
+                <p class="text-indigo-800 font-bold text-xl mb-2">درجة الإملاء:</p>
+                <p class="en-font text-6xl text-indigo-600 font-black"><span id="score-display">0</span> / <span id="score-total">0</span></p>
+            </div>
+
+            <button onclick="showSelectionScreen()" class="block w-full bg-indigo-600 text-white py-5 rounded-3xl font-black text-2xl shadow-lg hover:bg-indigo-700 transition-all">مرة أخرى 🔄</button>
+        </div>
+
+    </main>
+
+    <script>
+        // Data structure based on the provided curriculum
+        const curriculum = [
+            { id: 1, title: "الوحدة 1: أسبوعي", color: "blue", words: [
+                {en: "saturday", ar: "السبت", img: "🗓️"}, {en: "sunday", ar: "الأحد", img: "🗓️"}, {en: "monday", ar: "الإثنين", img: "🗓️"},
+                {en: "tuesday", ar: "الثلاثاء", img: "🗓️"}, {en: "wednesday", ar: "الأربعاء", img: "🗓️"}, {en: "thursday", ar: "الخميس", img: "🗓️"},
+                {en: "friday", ar: "الجمعة", img: "🗓️"}, {en: "breakfast", ar: "إفطار", img: "🍳"}, {en: "lunch", ar: "غداء", img: "🍛"},
+                {en: "dinner", ar: "عشاء", img: "🍲"}, {en: "watch", ar: "ساعة", img: "⌚"}, {en: "water", ar: "ماء", img: "💧"}
+            ]},
+            { id: 2, title: "الوحدة 2: المشاعر", color: "purple", words: [
+                {en: "happy", ar: "سعيد", img: "😄"}, {en: "sad", ar: "حزين", img: "😢"}, {en: "angry", ar: "غاضب", img: "😠"},
+                {en: "scared", ar: "خائف", img: "😨"}, {en: "tired", ar: "متعب", img: "😫"}, {en: "eleven", ar: "11", img: "🔢"}, {en: "twelve", ar: "12", img: "🔢"}
+            ]},
+            { id: 3, title: "الوحدة 3: الفصول", color: "green", words: [
+                {en: "spring", ar: "الربيع", img: "🌸"}, {en: "summer", ar: "الصيف", img: "☀️"}, {en: "fall", ar: "الخريف", img: "🍂"},
+                {en: "winter", ar: "الشتاء", img: "⛄"}, {en: "hot", ar: "حار", img: "🔥"}, {en: "cold", ar: "بارد", img: "❄️"}
+            ]},
+            { id: 4, title: "الوحدة 4: منزلي", color: "orange", words: [
+                {en: "bedroom", ar: "غرفة نوم", img: "🛏️"}, {en: "bathroom", ar: "حمام", img: "🛁"}, {en: "kitchen", ar: "مطبخ", img: "🍳"},
+                {en: "sleep", ar: "ينام", img: "😴"}, {en: "cook", ar: "يطبخ", img: "🧑‍🍳"}
+            ]},
+            { id: 5, title: "الوحدة 5: حيّنا", color: "teal", words: [
+                {en: "hospital", ar: "مستشفى", img: "🏥"}, {en: "school", ar: "مدرسة", img: "🏫"}, {en: "park", ar: "حديقة", img: "🏞️"},
+                {en: "zoo", ar: "حديقة حيوان", img: "🦁"}, {en: "run", ar: "يجري", img: "🏃"}, {en: "jump", ar: "يقفز", img: "🦘"}
+            ]}
+        ];
+
+        let currentWords = [];
+        let currentIndex = 0;
+        let score = 0;
+        let mediaRecorder;
+        let audioChunks = [];
+        let recordedAudioUrl = null;
+
+        // Init
+        window.onload = () => {
+            const container = document.getElementById('units-container');
+            curriculum.forEach(unit => {
+                const btn = document.createElement('button');
+                btn.className = `p-5 bg-white border-4 border-gray-100 rounded-3xl font-black text-xl text-gray-700 hover:border-indigo-400 hover:shadow-lg transition-all`;
+                btn.innerText = unit.title;
+                btn.onclick = () => startDictation(unit.id);
+                container.appendChild(btn);
+            });
+            
+            document.getElementById('word-input').addEventListener('keypress', e => {
+                if(e.key === 'Enter') checkAnswer();
+            });
+        };
+
+        function showScreen(id) {
+            ['selection-screen', 'dictation-screen', 'results-screen'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function showSelectionScreen() { showScreen('selection-screen'); }
+
+        function startDictation(unitId) {
+            if(unitId === 'all') {
+                currentWords = curriculum.flatMap(u => u.words);
+            } else {
+                currentWords = curriculum.find(u => u.id === unitId).words;
+            }
+            currentWords = currentWords.sort(() => Math.random() - 0.5).slice(0, 15);
+            currentIndex = 0;
+            score = 0;
+            showScreen('dictation-screen');
+            loadWord();
+        }
+
+        function loadWord() {
+            const word = currentWords[currentIndex];
+            document.getElementById('current-index-display').innerText = currentIndex + 1;
+            document.getElementById('total-words-display').innerText = currentWords.length;
+            document.getElementById('progress-bar').style.width = ((currentIndex + 1) / currentWords.length * 100) + '%';
+            
+            document.getElementById('word-ar').innerText = word.ar;
+            document.getElementById('word-emoji').innerText = word.img;
+            document.getElementById('word-input').value = "";
+            document.getElementById('word-input').classList.remove('bg-green-100', 'bg-red-100');
+            document.getElementById('feedback-msg').innerText = "";
+            document.getElementById('correct-answer-box').classList.add('hidden');
+            
+            // Voice Reset
+            recordedAudioUrl = null;
+            document.getElementById('play-record-container').classList.add('hidden');
+            
+            setTimeout(playCurrentWord, 400);
+        }
+
+        function playCurrentWord() {
+            const u = new SpeechSynthesisUtterance(currentWords[currentIndex].en);
+            u.lang = 'en-US';
+            u.rate = 0.8;
+            window.speechSynthesis.speak(u);
+        }
+
+        function checkAnswer() {
+            const input = document.getElementById('word-input');
+            const userVal = input.value.trim().toLowerCase();
+            const correctVal = currentWords[currentIndex].en.toLowerCase();
+
+            if(!userVal) return;
+
+            if(userVal === correctVal) {
+                input.classList.add('bg-green-100');
+                document.getElementById('feedback-msg').innerHTML = "<span class='text-green-600'>إجابة صحيحة! برافو 🌟</span>";
+                score++;
+                // Auto move to next after 1.5s if it's correct
+                setTimeout(nextWord, 1500);
+            } else {
+                input.classList.add('shake', 'bg-red-100');
+                document.getElementById('feedback-msg').innerHTML = "<span class='text-red-600'>حاول مرة أخرى!</span>";
+                document.getElementById('correct-word-display').innerText = correctVal;
+                document.getElementById('correct-answer-box').classList.remove('hidden');
+                setTimeout(() => input.classList.remove('shake'), 400);
+            }
+        }
+
+        function nextWord() {
+            if(currentIndex < currentWords.length - 1) {
+                currentIndex++;
+                loadWord();
+            } else {
+                finish();
+            }
+        }
+
+        function prevWord() {
+            if(currentIndex > 0) {
+                currentIndex--;
+                loadWord();
+            }
+        }
+
+        function finish() {
+            document.getElementById('score-display').innerText = score;
+            document.getElementById('score-total').innerText = currentWords.length;
+            showScreen('results-screen');
+        }
+
+        // --- Voice Recording Logic ---
+        async function toggleRecording() {
+            const btn = document.getElementById('mic-btn');
+            const icon = document.getElementById('mic-icon');
+            const status = document.getElementById('mic-status');
+
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                mediaRecorder.stop();
+                btn.classList.remove('mic-active');
+                icon.innerText = "🎤";
+                status.innerText = "تم التسجيل";
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    recordedAudioUrl = URL.createObjectURL(audioBlob);
+                    document.getElementById('play-record-container').classList.remove('hidden');
+                };
+
+                mediaRecorder.start();
+                btn.classList.add('mic-active');
+                icon.innerText = "⏹️";
+                status.innerText = "جاري التسجيل...";
+            } catch (err) {
+                console.error("Mic error:", err);
+                status.innerText = "خطأ في الميكروفون";
+            }
+        }
+
+        function playMyVoice() {
+            if(recordedAudioUrl) {
+                const audio = new Audio(recordedAudioUrl);
+                audio.play();
+            }
+        }
+    </script>
+</body>
+</html>
